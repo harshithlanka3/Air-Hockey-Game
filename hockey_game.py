@@ -1,24 +1,22 @@
-import pygame
-from pygame import display
-import random
 import math
-from pygame.locals import *
-from pygame.mouse import set_pos
+import random
+from pathlib import Path
 
+import pygame
 
+ASSETS = Path(__file__).resolve().parent
 pygame.init()
-                                # width, height
 screen = pygame.display.set_mode((1080,630))
 
-background = pygame.image.load("field_newst.jpg")
+background = pygame.image.load(ASSETS / "field_newst.jpg")
 
 pygame.display.set_caption("Air Hockey")
-icon = pygame.image.load("air-hockey.png")
+icon = pygame.image.load(ASSETS / "air-hockey.png")
 pygame.display.set_icon(icon)
 
 clock = pygame.time.Clock()
 pygame.display.flip()
-clock.tick(30)
+font = pygame.font.Font(None, 44)
 
 
 class striker(object):
@@ -50,7 +48,7 @@ class striker(object):
         elif self.y < 93 - self.radius:
             self.y = 2 * (93-self.radius) - self.y
             self.angle = math.pi - self.angle
-            
+
 def collide(p1, p2):
     dx = p1.x - p2.x
     dy = p1.y - p2.y
@@ -77,7 +75,7 @@ class ball(object):
     def draw(self, screen):
         pygame.draw.circle(screen, (0,0,0), (self.x,self.y), self.radius)
         pygame.draw.circle(screen, self.color, (self.x,self.y), self.radius-5)
-    
+
     def move(self):
         self.x += math.sin(self.angle) * self.speed
         self.y -= math.cos(self.angle) * self.speed
@@ -95,8 +93,8 @@ class ball(object):
         elif self.y < 93 - self.radius:
             self.y = 2 * (93-self.radius) - self.y
             self.angle = math.pi - self.angle
-            
-     
+
+
 puck = ball(540, 308, 20, (59,61,64))
 
 puck.speed = 2.1
@@ -113,34 +111,22 @@ compdraw.angle = math.atan2(compdraw.y-puck.y,puck.x-compdraw.x)
 p1_score = 0
 opponent_score = 0
 
+paused = False
+pygame.mouse.set_visible(False)
 running = True
 while running:
+    clock.tick(120)
 
     screen.fill((0,0,0))
     screen.blit(background,(0,0))
-    
-    mx = 980
-    my = 285
 
     mx, my = pygame.mouse.get_pos()
-    
+
+    mx = min(968, max(576, mx))
+    my = min(542, max(93, my))
     p1draw = striker(mx, my, 36)
 
-
-    font = pygame.font.Font('freesansbold.ttf', 32)
     score = font.render(f'{opponent_score} : {p1_score}', True, (215, 0, 64))
-
-
-    if pygame.mouse.get_pos()[1] < 93:
-        pygame.mouse.set_pos([mx,93])
-    elif pygame.mouse.get_pos()[1] > 578 - p1draw.radius:
-        pygame.mouse.set_pos([mx,578 - p1draw.radius])
-    if pygame.mouse.get_pos()[0] < 112 :
-        pygame.mouse.set_pos([112,my])
-    elif pygame.mouse.get_pos()[0] > 1004 - p1draw.radius:
-        pygame.mouse.set_pos([1004 - p1draw.radius,my])
-    if pygame.mouse.get_pos()[0] < 540 + p1draw.radius:
-        pygame.mouse.set_pos([540 + p1draw.radius,my])
 
     if compdraw.y < 93:
         compdraw.y = 93
@@ -150,15 +136,11 @@ while running:
         compdraw.x = 112
     if compdraw.x > 540 - compdraw.radius:
         compdraw.x = 540 - p1draw.radius
-    
-    paused = False
 
-    pygame.mouse.set_visible(False)
-    
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        
+
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 print("You quit!")
@@ -167,32 +149,29 @@ while running:
                 paused = True
             if event.key == pygame.K_u:
                 paused = False
-        
-    
-    puck_paddle_distance = math.sqrt((puck.x-mx)**2 + (puck.y-my)**2)
+
+    if not running:
+        break
+    if paused:
+        continue
+
     if puck.x <= 93 and 270 <= puck.y <= 410 :
         p1_score += 1
         puck.x = 540
         puck.y = 308
         compdraw.x = 120
         compdraw.y = 315
-        mx = 980
-        my = 285
-        print(p1_score)
         puck.angle = random.choice([0,math.pi])
-    
+
     if puck.x >= 983 and 270 <= puck.y<= 410 :
         opponent_score += 1
         puck.x = 540
         puck.y = 308
         compdraw.x = 120
         compdraw.y = 315
-        mx = 980
-        my = 285
-        print(p1_score)
         puck.angle = random.choice([0,math.pi])
-    
-    p1_ball = math.dist(list(pygame.mouse.get_pos()),[puck.x,puck.y])
+
+    p1_ball = math.dist((mx, my),[puck.x,puck.y])
     cp_ball = math.dist((compdraw.x,compdraw.y),[puck.x,puck.y])
 
     if cp_ball <= p1_ball and puck.x < 540:
@@ -204,14 +183,9 @@ while running:
         compdraw.speed = 1.5
         compdraw.angle = math.atan2(compdraw.y-random.randrange(300,390),random.randrange(99,150)-compdraw.x)
 
-    # print(compdraw.x)
-    # print(abs(puck.x-compdraw.x))
-    # print(puck.x)
-
-    if not paused:
-        compdraw.move()
-        puck.move()
-        puck.bounce()
+    compdraw.move()
+    puck.move()
+    puck.bounce()
     collide(puck,compdraw)
     collide(puck,p1draw)
     puck.draw(screen)
@@ -220,31 +194,12 @@ while running:
     screen.blit(score,(520,4))
     pygame.display.update() # make all the changes at the end of each iteration
 
-    #msg_font = pygame.font.Font("Helvetica.ttf",74)
-    if p1_score == 3:
-        print("Congratulations! You win.")
-        end_text = font.render("Congratulations! You win.", True, (215, 0, 64))
-        screen.blit(score,(540,280))
+    if p1_score == 3 or opponent_score == 3:
+        message = "Congratulations! You win." if p1_score == 3 else "Too bad. Better luck next time."
+        end_text = font.render(message, True, (215, 0, 64))
+        screen.blit(end_text, end_text.get_rect(center=screen.get_rect().center))
         pygame.display.flip()
+        pygame.time.wait(1600)
         running = False
-        
-    elif opponent_score == 3:
-        print("Too bad. Better luck next time.")
-        end_text = font.render("Too bad. Better luck next time.", True, (215, 0, 64))
-        screen.blit(score,(540,280))
-        pygame.display.flip()
-        running = False
-        
-    
-    
 
-
-"""
-To do:
-- 3 second timer
-- Music
-- Opponent
-- Position P1 in goal
-- Win/Lose message after 7 points
-- EXTRAS
-"""
+pygame.quit()
